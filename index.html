@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f6f0">
+<meta name="description" content="ドラムだけのWAVを選ぶと、8パートの打点を解析してMIDIに変換。ブラウザ内で試聴して保存できます。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>Drum to MIDI｜ドラム録音をMIDIに変換</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23006056'/%3E%3Cpath stroke='%238ff2ce' stroke-width='4' d='M8 16v8m8-16v24m8-20v16m8-11v6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script defer src="assets.js"></script>
+<script defer src="analysis.js"></script>
+<script defer src="midi.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div class="page">
+<header>
+  <div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#0c645c"/><path stroke="#a3ffda" stroke-width="3.6" stroke-linecap="round" d="M8 16v6m7-13v20m8-16v12m7-9v6"/></svg>Drum to MIDI</div>
+  <a href="#guide" class="guideLink">使い方 <span aria-hidden="true">↓</span></a>
+</header>
+<main>
+  <noscript>変換には JavaScript を有効にしてください。</noscript>
+  <input hidden id="file" type="file" accept=".wav,audio/wav,audio/x-wav">
+  <section id="intro">
+    <h1>ドラムの録音を<span>MIDI</span>に。</h1>
+    <p class="lead">ドラムだけのWAVを選ぶと、8パートの打点を自動で譜面にします。</p>
+    <div id="drop">
+      <div class="art" aria-hidden="true">
+        <svg viewBox="0 0 368 112" fill="none">
+          <defs><linearGradient id="fade"><stop stop-color="#8df5d3" stop-opacity=".15"/><stop offset="1" stop-color="#8df5d3"/></linearGradient></defs>
+          <path stroke="#4e7e78" stroke-dasharray="2 5" d="M3 56H365"/>
+          <path stroke="url(#fade)" stroke-width="4" stroke-linecap="round" d="M5 53v6m7-11v16m7-14v12m7-17v22m7-38v54m7-43v32m7-27v22m7-21v20m7-39v58m7-73v88m7-60v32m7-28v24m7-20v16m7-12v8m7-22v36m7-54v72m7-63v54m7-42v30m7-24v18m7-15v12m7-15v18m7-14v10"/>
+          <rect x="164" y="36" width="40" height="40" rx="20" fill="#275253"/>
+          <path stroke="#ebfff6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M175 56h17m-7-7 7 7-7 7"/>
+          <path d="M226 17H365M226 43H365M226 69H365M226 95H365M231 12v88m32-88v88m32-88v88m32-88v88m32-88v88" stroke="#305756"/>
+          <g fill="#85f0c8"><rect x="231" y="73" width="26" height="14" rx="2"/><rect x="263" y="47" width="26" height="14" rx="2"/><rect x="295" y="73" width="19" height="14" rx="2"/><rect x="318" y="73" width="14" height="14" rx="2"/><rect x="337" y="47" width="22" height="14" rx="2"/></g>
+          <path stroke="#ffb989" stroke-width="11" stroke-dasharray="12 10" d="M231 28h132"/>
+        </svg>
+      </div>
+      <h2>WAVファイルをドロップ</h2>
+      <div class="actions">
+        <button class="primary" id="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>WAVを選ぶ</button>
+        <button id="demo" class="secondary">記事の音源で試す</button>
+      </div>
+      <p>モノラル・ステレオ対応<span class="dot"> / </span>サンプルは6秒間</p>
+    </div>
+    <p class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>音声はブラウザ内で処理され、サーバーに送信されません。</p>
+  </section>
+  <section id="busy" hidden>
+    <div class="eyebrow">WAV → MIDI</div>
+    <h2 id="task" role="status">WAVを読み込んでいます</h2>
+    <p class="filename"></p>
+    <progress id="progress" max="100" aria-label="解析の進捗"></progress>
+    <div class="row"><span id="percent"></span><button class="outline" id="cancel">キャンセル</button></div>
+  </section>
+  <p id="error" role="alert" hidden></p>
+  <section id="result" hidden>
+    <div class="row head">
+      <div class="summary"><div class="eyebrow">変換結果</div><h1 class="filename" id="title" tabindex="-1"></h1><p id="info" aria-live="polite"></p></div>
+      <div class="actions"><button id="new" class="outline">別のWAVを選ぶ</button>
+      <a id="save" class="button primary" download="drums.mid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>MIDIを保存</a></div>
+    </div>
+    <div class="panel">
+      <div class="row control">
+        <button id="play" class="primary">▶ 再生</button>
+        <div class="toggle" role="group" aria-label="試聴音源"><button id="midi" aria-pressed="true">採譜した音</button><button id="original" aria-pressed="false">元の録音</button></div>
+        <span id="clock"></span>
+      </div>
+      <div id="roll"><div id="keys"></div><canvas id="score" role="img" aria-label="楽器ごとのMIDIノート"></canvas></div>
+      <div class="transport"><button id="rewind" aria-label="先頭へ戻る">|◀</button><input type="range" id="seek" min="0" step="0.001" value="0" aria-label="再生位置（秒）"></div>
+    </div>
+    <p class="caption">横棒は音符、空白は休みです。採譜の試聴では打点ごとにドラムのサンプルを鳴らします。</p>
+    <div class="options">
+      <label>BPM<input id="tempo" type="number" min="20" max="400" step="any" value="120" required></label>
+      <label>打点の補正<select id="grid"><option value="0">演奏のまま</option><option value="8">8分音符</option><option value="12">8分3連符</option><option value="16">16分音符</option><option value="24">16分3連符</option><option value="32">32分音符</option></select></label>
+      <div class="sense"><label for="gain">検出の感度 <output id="amount">標準</output></label><input type="range" id="gain" min="-9" max="9" value="0" step="1" aria-label="検出の感度"></div>
+      <button id="reset" class="outline">初期設定</button>
+    </div>
+    <p id="warning" role="status" hidden></p>
+    <p class="caption">テンポは手動指定です。感度を上げると弱い打音を拾い、下げると他の楽器の混入を抑えます。変更は保存するMIDIにも反映されます。</p>
+  </section>
+  <section id="guide">
+    <h2>使い方</h2>
+    <ol>
+      <li><b>ドラムだけのWAVを選ぶ</b><p>キック、スネア、タム3台、ハイハット、クラッシュ、ライドを1本の録音から推定します。</p></li>
+      <li><b>譜面と録音を聴き比べる</b><p>そのまま保存できます。必要に応じて感度やBPMを調整し、打点を拍にそろえられます。</p></li>
+      <li><b>MIDIをDAWに読み込む</b><p>保存した.midにGM対応のドラム音源を割り当てます。全パートが1トラック、チャンネル10に入ります。</p></li>
+    </ol>
+    <p class="caption">録音の音色や重なりによって、音の抜けや余分な打点が生じます。長い録音を処理できない場合は、短い区間に分けてお試しください。</p>
+  </section>
+</main>
+<footer>録音素材　<a href="https://github.com/sfzinstruments/karoryfer.big-rusty-drums" rel="noreferrer">Big Rusty Drums</a>　Karoryfer Samples · CC0 1.0</footer>
+</div>
+</body>
+</html>
